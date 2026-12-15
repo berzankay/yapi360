@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101b31"><title>YAPI360 | Şantiye Yönetimi</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#101b31;--navy2:#192943;--red:#e34b4b;--bg:#f3f5f9;--ink:#182235;--muted:#718096;--line:#e4e9f0;--green:#16865b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:11px;padding:11px 15px;font-weight:650}
+.primary{background:var(--red);color:#fff}.secondary{background:#e9eef5;color:var(--navy)}.danger{background:#fee8e8;color:#b42318}
+input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);outline:none}
+input:focus,select:focus,textarea:focus{border-color:#7488aa}label{display:block;font-size:13px;font-weight:650;margin:12px 0 6px}
+header{background:var(--navy);color:#fff;padding:17px max(18px,calc((100% - 1180px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-size:22px;font-weight:900;letter-spacing:1px}.brand span{color:#ff6969}.tag{font-size:11px;color:#bdc9da;letter-spacing:2px}
+main{max-width:1180px;margin:25px auto;padding:0 16px}.hidden{display:none!important}
+.auth{max-width:430px;margin:8vh auto;background:#fff;padding:25px;border-radius:18px;box-shadow:0 12px 40px #17243b12}
+.auth h1{margin:0 0 4px;color:var(--navy)}.muted{color:var(--muted)}.small{font-size:12px}
+.layout{display:grid;grid-template-columns:235px 1fr;gap:18px}.side,.panel,.stat{background:#fff;border:1px solid var(--line);border-radius:16px}
+.side{padding:12px;height:max-content;position:sticky;top:12px}.nav{display:block;width:100%;text-align:left;background:transparent;color:#34445d;margin:3px 0}.nav.active,.nav:hover{background:#edf1f7;color:var(--navy)}
+.content{min-width:0}.topline{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px}.topline h1{margin:0;font-size:25px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.stat{padding:16px}.stat b{font-size:25px;display:block;color:var(--navy)}.stat span{font-size:12px;color:var(--muted)}
+.panel{padding:18px;margin-bottom:15px}.panel h2{font-size:17px;margin:0 0 13px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.pill{display:inline-block;border-radius:99px;padding:4px 9px;font-size:11px;font-weight:700;background:#e9eef5;color:#34445d}
+.pill.green{background:#e3f6ed;color:#13744e}.pill.red{background:#ffeded;color:#b42318}.pill.amber{background:#fff4d8;color:#8a5a00}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}.tile{border:1px solid var(--line);border-radius:13px;padding:14px;background:#fff}
+.tile b{display:block;margin-bottom:5px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.empty{padding:28px;text-align:center;color:var(--muted)}
+.notice{padding:11px 13px;background:#fff8e8;border:1px solid #f3dfad;border-radius:11px;color:#795400;margin-bottom:15px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#18263d;color:#fff;padding:12px 18px;border-radius:12px;display:none;z-index:20;max-width:90%}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.side{position:static;display:flex;overflow:auto;gap:4px}.nav{white-space:nowrap;width:auto}.stats{grid-template-columns:1fr 1fr}.grid2,.grid3{grid-template-columns:1fr}header{padding:14px 16px}.topline{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header><div><div class="brand">YAPI<span>360</span></div><div class="tag">İNŞAAT VE ŞANTİYE YÖNETİMİ</div></div><div id="userBar" class="small"></div></header>
+<main>
+<section id="setup" class="auth">
+<h1>YAPI360'a Hoş Geldin</h1><p class="muted">Önce Supabase bağlantısını kur. Bu bilgiler yalnızca tarayıcında saklanır.</p>
+<label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxx.supabase.co">
+<label>Publishable / anon key</label><input id="sbKey" placeholder="sb_publishable_...">
+<div class="actions"><button class="primary" onclick="connect()">Bağlan</button></div>
+<p class="small muted">YAPI360 Supabase proje bilgileri bu pakete gömülmedi. Proje URL ve publishable key alanlarını girmen gerekir. Secret / service_role key kullanma.</p>
+</section>
+<section id="auth" class="auth hidden">
+<h1>YAPI360</h1><p class="muted">Şantiye yönetimine giriş yap</p>
+<div id="authError" class="small" style="color:#b42318"></div>
+<label>E-posta</label><input id="email" type="email" placeholder="ornek@mail.com">
+<label>Şifre</label><input id="password" type="password" placeholder="En az 6 karakter">
+<div class="actions"><button class="primary" onclick="signIn()">Giriş Yap</button><button class="secondary" onclick="signUp()">Hesap Oluştur</button></div>
+</section>
+<section id="app" class="hidden">
+<div class="layout">
+<aside class="side">
+<button class="nav active" data-page="overview" onclick="page('overview')">Genel Bakış</button>
+<button class="nav" data-page="projects" onclick="page('projects')">Projeler</button>
+<button class="nav" data-page="structure" onclick="page('structure')">Blok / Kat / Daire</button>
+<button class="nav" data-page="firms" onclick="page('firms')">Firmalar & Ekipler</button>
+<button class="nav" data-page="works" onclick="page('works')">İş Takibi</button>
+<button class="nav" data-page="updates" onclick="page('updates')">İş Güncellemeleri</button>
+<button class="nav" data-page="notifications" onclick="page('notifications')">Bildirimler</button>
+<button class="nav" onclick="signOut()">Çıkış Yap</button>
+</aside>
+<div class="content">
+<div id="view"></div>
+</div></div>
+</section>
+</main><div id="toast"></div>
+<script>
+let sb=null,user=null,orgs=[],projects=[],currentProject=null,buildings=[],floors=[],spaces=[],firms=[],categories=[],works=[];
+const $=id=>document.getElementById(id);
+function toast(s){$('toast').textContent=s;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',3000)}
+function show(id){['setup','auth','app'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
+function connect(){const url=$('sbUrl').value.trim(),key=$('sbKey').value.trim();if(!url||!key)return toast('URL ve anahtar gerekli.');try{sb=supabase.createClient(url,key);localStorage.setItem('yapi360_url',url);localStorage.setItem('yapi360_key',key);show('auth')}catch(e){toast(e.message)}}
+async function init(){const u=localStorage.getItem('yapi360_url'),k=localStorage.getItem('yapi360_key');if(!u||!k){show('setup');return}sb=supabase.createClient(u,k);const {data}=await sb.auth.getSession();if(data.session){user=data.session.user;await enter()}else show('auth')}
+async function signUp(){const {data,error}=await sb.auth.signUp({email:$('email').value,password:$('password').value});if(error)return $('authError').textContent=error.message;toast('Kayıt isteği gönderildi. E-posta onayı gerekiyorsa gelen kutunu kontrol et.');}
+async function signIn(){const {data,error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)return $('authError').textContent=error.message;user=data.user;await enter()}
+async function signOut(){await sb.auth.signOut();user=null;show('auth')}
+async function enter(){ $('userBar').textContent=user.email||'';show('app');await loadBase();page('overview')}
+async function loadBase(){
+ let a=await sb.from('organizations').select('*').order('created_at');orgs=a.data||[];
+ let p=await sb.from('projects').select('*').order('created_at');projects=p.data||[];
+ currentProject=projects[0]||null;
+ if(currentProject) await loadProject();
+}
+async function loadProject(){const id=currentProject.id;
+ let [b,f,s,fi,c,w]=await Promise.all([
+ sb.from('buildings').select('*').eq('project_id',id).order('name'),
+ sb.from('contractor_firms').select('*').eq('project_id',id).order('name'),
+ sb.from('trade_categories').select('*').eq('project_id',id).order('sort_order'),
+ sb.from('work_items').select('*').eq('project_id',id).order('created_at',{ascending:false}),
+ sb.from('project_notifications').select('*').eq('project_id',id).order('created_at',{ascending:false}).limit(30),
+ sb.from('building_floors').select('*, buildings(name)').order('floor_number')
+ ]);
+ buildings=b.data||[];firms=f.data||[];categories=s.data||[];works=fi.data||[];window.notifications=c.data||[];floors=w.data||[];
+ let sp=await sb.from('spaces').select('*, building_floors!inner(building_id)').order('name');spaces=sp.data||[];
+}
+function page(name){document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===name));const v=$('view');if(name==='overview')overview(v);if(name==='projects')projectsPage(v);if(name==='structure')structurePage(v);if(name==='firms')firmsPage(v);if(name==='works')worksPage(v);if(name==='updates')updatesPage(v);if(name==='notifications')notificationsPage(v)}
+function head(title,sub=''){return `<div class="topline"><div><h1>${title}</h1><div class="muted small">${sub}</div></div>${currentProject?`<span class="pill">${esc(currentProject.name)}</span>`:''}</div>`}
+function overview(v){v.innerHTML=head('Genel Bakış','Şantiyenin genel durumu')+`
+<div class="stats"><div class="stat"><b>${projects.length}</b><span>Proje</span></div><div class="stat"><b>${buildings.length}</b><span>Blok</span></div><div class="stat"><b>${works.filter(x=>x.status==='completed').length}</b><span>Tamamlanan iş</span></div><div class="stat"><b>${works.filter(x=>x.status==='deficient').length}</b><span>Eksik / Arızalı</span></div></div>
+<div class="panel"><h2>Hızlı İşlemler</h2><div class="actions"><button class="primary" onclick="page('projects')">+ Proje Oluştur</button><button class="secondary" onclick="page('structure')">+ Blok / Kat Ekle</button><button class="secondary" onclick="page('works')">+ İş Kalemi Ekle</button><button class="secondary" onclick="page('firms')">+ Firma Ekle</button></div></div>
+<div class="panel"><h2>Son İş Kalemleri</h2>${works.slice(0,5).map(workCard).join('')||'<div class="empty">Henüz iş kalemi yok.</div>'}</div>`}
+function projectsPage(v){v.innerHTML=head('Projeler','Organizasyon ve şantiye projeleri')+`
+<div class="panel"><h2>Yeni Proje</h2><div class="grid2"><div><label>Firma / Organizasyon adı</label><input id="orgName" placeholder="Örn. Kayabeyli İnşaat"></div><div><label>Proje adı</label><input id="projectName" placeholder="Örn. Yeni Yaşam Sitesi"></div></div><div class="actions"><button class="primary" onclick="createProject()">Organizasyon ve Proje Oluştur</button></div></div>
+<div class="panel"><h2>Projelerim</h2>${projects.map(p=>`<div class="row"><div><b>${esc(p.name)}</b><div class="small muted">${esc(orgs.find(o=>o.id===p.organization_id)?.name||'Organizasyon')}</div></div><button class="secondary" onclick="selectProject('${p.id}')">Aç</button></div>`).join('')||'<div class="empty">Henüz proje yok.</div>'}</div>`}
+async function createProject(){const on=$('orgName').value.trim(),pn=$('projectName').value.trim();if(!on||!pn)return toast('İki alanı da doldur.');let {data:o,error}=await sb.from('organizations').insert({name:on,owner_id:user.id}).select().single();if(error)return toast(error.message);let {error:me}=await sb.from('organization_members').insert({organization_id:o.id,user_id:user.id,role:'admin'});if(me)return toast(me.message);let {data:p,error:pe}=await sb.from('projects').insert({organization_id:o.id,name:pn}).select().single();if(pe)return toast(pe.message);let {error:pm}=await sb.from('project_members').insert({project_id:p.id,user_id:user.id,role:'admin'});if(pm)return toast(pm.message);await loadBase();toast('Proje oluşturuldu.');page('projects')}
+async function selectProject(id){currentProject=projects.find(p=>p.id===id);await loadProject();page('overview')}
+function structurePage(v){v.innerHTML=head('Blok / Kat / Daire','Şantiye fiziksel yapısını tanımla')+(!currentProject?'<div class="notice">Önce bir proje oluştur.</div>':`
+<div class="panel"><h2>Blok Ekle</h2><div class="grid2"><div><label>Blok adı / kodu</label><input id="blockName" placeholder="A Blok"></div><div><label>Blok açıklaması</label><input id="blockDesc" placeholder="İsteğe bağlı"></div></div><div class="actions"><button class="primary" onclick="addBlock()">Blok Kaydet</button></div></div>
+<div class="panel"><h2>Kat Ekle</h2><div class="grid2"><div><label>Blok</label><select id="floorBlock">${buildings.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div><div><label>Kat numarası</label><input id="floorNo" type="number" value="1"></div></div><label>Kat adı (isteğe bağlı)</label><input id="floorName" placeholder="Zemin Kat / 1. Kat"><div class="actions"><button class="primary" onclick="addFloor()">Kat Kaydet</button></div></div>
+<div class="panel"><h2>Daire / Alan Ekle</h2><div class="grid2"><div><label>Kat</label><select id="spaceFloor">${floors.map(f=>`<option value="${f.id}">${esc(f.buildings?.name||'Blok')} · ${f.floor_name||f.floor_number+'. Kat'}</option>`).join('')}</select></div><div><label>Alan türü</label><select id="spaceType"><option value="apartment">Daire</option><option value="common_area">Ortak Alan</option><option value="shop">Dükkan</option><option value="other">Diğer</option></select></div></div><label>Daire / alan adı</label><input id="spaceName" placeholder="Daire 1"><div class="actions"><button class="primary" onclick="addSpace()">Alan Kaydet</button></div></div>
+<div class="panel"><h2>Mevcut Bloklar</h2>${buildings.map(b=>`<div class="row"><b>${esc(b.name)}</b><span class="pill">${floors.filter(f=>f.building_id===b.id).length} kat</span></div>`).join('')||'<div class="empty">Henüz blok yok.</div>'}</div>`)}
+async function addBlock(){let name=$('blockName').value.trim();if(!name)return toast('Blok adı gerekli.');let {error}=await sb.from('buildings').insert({project_id:currentProject.id,name,block_code:name});if(error)return toast(error.message);await loadProject();page('structure');toast('Blok eklendi.')}
+async function addFloor(){let {error}=await sb.from('building_floors').insert({building_id:$('floorBlock').value,floor_number:+$('floorNo').value,floor_name:$('floorName').value||null});if(error)return toast(error.message);await loadProject();page('structure');toast('Kat eklendi.')}
+async function addSpace(){let {error}=await sb.from('spaces').insert({floor_id:$('spaceFloor').value,name:$('spaceName').value.trim(),apartment_number:$('spaceName').value.trim(),space_type:$('spaceType').value});if(error)return toast(error.message);await loadProject();page('structure');toast('Alan eklendi.')}
+function firmsPage(v){v.innerHTML=head('Firmalar & Ekipler','Taşeron firmaları iş koluna göre ayır')+`
+<div class="panel"><h2>İş Kolu Ekle</h2><div class="grid2"><div><label>İş kolu</label><input id="tradeName" placeholder="Elektrik, sıhhi tesisat, mermer..."></div><div class="actions" style="align-items:end"><button class="primary" onclick="addTrade()">İş Kolu Kaydet</button></div></div></div>
+<div class="panel"><h2>Firma Ekle</h2><div class="grid2"><div><label>Firma adı</label><input id="firmName" placeholder="Firma adı"></div><div><label>İş kolu</label><select id="firmTrade">${categories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div></div><div class="grid2"><div><label>Yetkili kişi</label><input id="firmContact" placeholder="Ad soyad"></div><div><label>Telefon</label><input id="firmPhone" placeholder="05xx..."></div></div><div class="actions"><button class="primary" onclick="addFirm()">Firma Kaydet</button></div></div>
+<div class="panel"><h2>Kayıtlı Firmalar</h2>${firms.map(f=>`<div class="row"><div><b>${esc(f.name)}</b><div class="small muted">${esc(categories.find(c=>c.id===f.trade_category_id)?.name||'İş kolu belirtilmedi')}</div></div><span class="pill">Firma</span></div>`).join('')||'<div class="empty">Henüz firma yok.</div>'}</div>`}
+async function addTrade(){let name=$('tradeName').value.trim();if(!name)return toast('İş kolu adı gerekli.');let {error}=await sb.from('trade_categories').insert({project_id:currentProject.id,name});if(error)return toast(error.message);await loadProject();page('firms')}
+async function addFirm(){let name=$('firmName').value.trim();if(!name)return toast('Firma adı gerekli.');let {error}=await sb.from('contractor_firms').insert({project_id:currentProject.id,name,trade_category_id:$('firmTrade').value||null,contact_name:$('firmContact').value,contact_phone:$('firmPhone').value});if(error)return toast(error.message);await loadProject();page('firms');toast('Firma kaydedildi.')}
+function worksPage(v){v.innerHTML=head('İş Takibi','İşleri konum, iş kolu ve sorumlu firmaya bağla')+`
+<div class="panel"><h2>Yeni İş Kalemi</h2><label>İşin adı</label><input id="workTitle" placeholder="Örn. Daire içi temiz su tesisatı"><label>Açıklama</label><textarea id="workDesc" rows="2" placeholder="İşin detayları"></textarea>
+<div class="grid2"><div><label>İş kolu</label><select id="workTrade"><option value="">Seçiniz</option>${categories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div><div><label>Firma</label><select id="workFirm"><option value="">Atanmadı</option>${firms.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div></div>
+<div class="grid3"><div><label>Blok</label><select id="workBlock"><option value="">Seçiniz</option>${buildings.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div><div><label>Öncelik</label><select id="workPriority"><option value="normal">Normal</option><option value="high">Yüksek</option><option value="urgent">Acil</option><option value="low">Düşük</option></select></div><div><label>Bitiş tarihi</label><input id="workDue" type="date"></div></div>
+<div class="actions"><button class="primary" onclick="addWork()">İş Kalemi Oluştur</button></div></div>
+<div class="panel"><h2>İş Listesi</h2><div class="actions"><select id="workFilter" onchange="renderWorkList()"><option value="">Tüm durumlar</option><option value="not_started">Başlamadı</option><option value="in_progress">Devam ediyor</option><option value="completed">Tamamlandı</option><option value="deficient">Eksik</option><option value="on_hold">Beklemede</option></select></div><div id="workList"></div></div>`;renderWorkList()}
+function renderWorkList(){let el=$('workList');if(!el)return;let filter=$('workFilter').value;let list=works.filter(w=>!filter||w.status===filter);el.innerHTML=list.map(workCard).join('')||'<div class="empty">Bu durumda iş bulunamadı.</div>'}
+function workCard(w){let names={not_started:'Başlamadı',in_progress:'Devam ediyor',completed:'Tamamlandı',deficient:'Eksik',on_hold:'Beklemede'};let cls={completed:'green',deficient:'red',in_progress:'amber'};return `<div class="row"><div><b>${esc(w.title)}</b><div class="small muted">${esc(w.description||'Açıklama yok')}</div></div><div style="text-align:right"><span class="pill ${cls[w.status]||''}">${names[w.status]||w.status}</span><div class="actions"><button class="secondary" onclick="changeStatus('${w.id}','in_progress')">Başlat</button><button class="secondary" onclick="changeStatus('${w.id}','completed')">Tamamla</button><button class="danger" onclick="changeStatus('${w.id}','deficient')">Eksik</button></div></div></div>`}
+async function addWork(){let title=$('workTitle').value.trim();if(!title)return toast('İş adı gerekli.');let {error}=await sb.from('work_items').insert({project_id:currentProject.id,title,description:$('workDesc').value,trade_category_id:$('workTrade').value||null,firm_id:$('workFirm').value||null,building_id:$('workBlock').value||null,priority:$('workPriority').value,due_date:$('workDue').value||null,created_by:user.id});if(error)return toast(error.message);await loadProject();page('works');toast('İş kalemi eklendi.')}
+async function changeStatus(id,status){let w=works.find(x=>x.id===id);let {error}=await sb.from('work_items').update({status,updated_at:new Date().toISOString()}).eq('id',id);if(error)return toast(error.message);await sb.from('work_updates').insert({project_id:currentProject.id,work_item_id:id,user_id:user.id,status,note:'Durum güncellendi'});await loadProject();page('works');toast('Durum güncellendi.')}
+function updatesPage(v){v.innerHTML=head('İş Güncellemeleri','Şef ve ekiplerin yaptığı son durum kayıtları')+`<div class="panel"><div class="empty">Bu ekranda iş kalemlerine ait geçmiş güncellemeler listelenecek. Bir işin durumunu değiştirdiğinde kayıt oluşturulur.</div></div>`}
+function notificationsPage(v){v.innerHTML=head('Bildirimler','Proje hareketleri')+`<div class="panel">${(window.notifications||[]).map(n=>`<div class="row"><div><b>${esc(n.title)}</b><div class="small muted">${esc(n.body)}</div></div><span class="small muted">${new Date(n.created_at).toLocaleString('tr-TR')}</span></div>`).join('')||'<div class="empty">Henüz bildirim yok.</div>'}</div>`}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+init();
+</script></body></html>
