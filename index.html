@@ -89,7 +89,7 @@ async function loadProject(){const id=currentProject.id;
  sb.from('project_notifications').select('*').eq('project_id',id).order('created_at',{ascending:false}).limit(30)
  ]);
  buildings=b.data||[];firms=fi.data||[];categories=c.data||[];works=w.data||[];window.notifications=n.data||[];
- if(buildings.length){let floorResult=await sb.from('building_floors').select('*, buildings(name)').in('building_id',buildings.map(x=>x.id)).order('floor_number');floors=floorResult.data||[];let sp=await sb.from('spaces').select('*, building_floors!inner(building_id)').in('building_floors.building_id',buildings.map(x=>x.id)).order('name');spaces=sp.data||[]}else{floors=[];spaces=[]}
+ if(buildings.length){let floorResult=await sb.from('building_floors').select('*, buildings(name)').in('building_id',buildings.map(x=>x.id)).order('floor_number');floors=floorResult.data||[];let allSpaces=[];for(let from=0;;from+=1000){let sp=await sb.from('spaces').select('*, building_floors!inner(building_id)').in('building_floors.building_id',buildings.map(x=>x.id)).order('name').range(from,from+999);if(sp.error){toast('Konutlar yüklenemedi: '+sp.error.message);break}allSpaces=allSpaces.concat(sp.data||[]);if(!sp.data||sp.data.length<1000)break}spaces=allSpaces}else{floors=[];spaces=[]}
 }
 function page(name){document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===name));const v=$('view');if(name==='overview')overview(v);if(name==='projects')projectsPage(v);if(name==='structure')structurePage(v);if(name==='firms')firmsPage(v);if(name==='works')worksPage(v);if(name==='updates')updatesPage(v);if(name==='notifications')notificationsPage(v)}
 function head(title,sub=''){return `<div class="topline"><div><h1>${title}</h1><div class="muted small">${sub}</div></div>${currentProject?`<span class="pill">${esc(currentProject.name)}</span>`:''}</div>`}
@@ -117,7 +117,7 @@ function structurePage(v){
   const bs=spaces.filter(function(s){const ff=floors.find(function(f){return f.id===s.floor_id});return ff&&ff.building_id===b.id&&s.space_type==='apartment'});
   out+='<details class="tile" style="margin-top:12px" '+(bi===0?'open':'')+'><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(b.block_code||b.name||'Blok')+'</b><span class="pill green">'+bs.length+' konut · '+bf.length+' kat</span></summary><div style="margin-top:12px">';
   bf.forEach(function(f){
-   const units=bs.filter(function(s){return s.floor_id===f.id}).sort(function(x,y){return (parseInt(x.apartment_number||x.name,10)||0)-(parseInt(y.apartment_number||y.name,10)||0)});
+   const units=bs.filter(function(s){return s.floor_id===f.id}).sort(function(x,y){return (Number((String(x.apartment_number||x.name||'').match(/\\d+/)||[0])[0]))-(Number((String(y.apartment_number||y.name||'').match(/\\d+/)||[0])[0]))});
    out+='<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="row"><b>'+esc(floorLabel(f))+'</b><span class="small muted">'+units.length+' konut</span></div><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:7px">';
    if(units.length)units.forEach(function(u){out+='<div class="tile" style="padding:9px;text-align:center;background:#f7f9fc"><b style="margin:0;font-size:13px">'+esc(u.apartment_number||u.name||'')+'</b></div>'});
    else out+='<span class="small muted">Bu katta kayıtlı konut yok.</span>';
