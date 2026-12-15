@@ -103,7 +103,7 @@ function projectsPage(v){v.innerHTML=head('Projeler','Organizasyon ve şantiye p
 async function createProject(){const on=$('orgName').value.trim(),pn=$('projectName').value.trim();if(!on||!pn)return toast('İki alanı da doldur.');const {data:authData,error:authError}=await sb.auth.getUser();if(authError||!authData?.user)return toast('Oturum doğrulanamadı. Lütfen tekrar giriş yap.');const {data:projectId,error}=await sb.rpc('create_org_project',{p_org_name:on,p_project_name:pn});if(error)return toast('Proje oluşturulamadı: '+error.message);await loadBase();currentProject=projects.find(p=>p.id===projectId)||projects[0]||null;if(currentProject)await loadProject();toast('Organizasyon ve proje oluşturuldu.');page('projects')}
 async function selectProject(id){currentProject=projects.find(p=>p.id===id);await loadProject();page('overview')}
 function structurePage(v){
- const floorLabel=function(f){return f.floor_name||(f.floor_number<0?Math.abs(f.floor_number)+'. Bodrum':f.floor_number===0?'Zemin Kat':f.floor_number+'. Kat')};
+ const floorLabel=function(f){return Number(f.floor_number)<0?String(Number(f.floor_number)):Number(f.floor_number)===0?'Zemin Kat':Number(f.floor_number)+'. Kat'};
  const blockRows=buildings.slice().sort(function(a,b){return (a.block_code||a.name||'').localeCompare(b.block_code||b.name||'','tr',{numeric:true,sensitivity:'base'})});
  let out=head('Blok / Kat / Daire','77 BLOK KAPI TAKİP düzeninde blok, kat ve bütün konut numaraları');
  if(!currentProject){v.innerHTML=out+'<div class="notice">Önce bir proje oluştur.</div>';return}
