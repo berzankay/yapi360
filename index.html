@@ -167,12 +167,13 @@ function firmsPage(v){
 }
 async function inviteFirmMember(btn,manager){
  const firmId=btn.closest('.tile').dataset.firmId, role=manager?'firm_manager':'worker';
- const email=prompt('Davet edilecek kişinin e-posta adresi (isteğe bağlı):')||null;
- const {data:token,error}=await sb.rpc('create_firm_invite',{p_firm_id:firmId,p_role:role,p_email:email});
+ const {data:token,error}=await sb.rpc('create_firm_invite',{p_firm_id:firmId,p_role:role,p_email:null});
  if(error)return toast('Davet oluşturulamadı: '+error.message);
  const link=location.origin+location.pathname+'?firm_invite='+token;
+ const label=manager?'Firma yetkilisi':'Çalışan';
+ const message='YAPI360 '+label+' davetin hazır. Kaydolmak ve firmaya katılmak için bağlantıya dokun: '+link+' (Bağlantı 7 gün geçerlidir.)';
  const box=document.createElement('div');box.className='notice';box.style.marginTop='10px';
- box.innerHTML='<b>'+(manager?'Firma yetkilisi':'Çalışan')+' daveti hazır · 7 gün geçerli · tek kullanımlık</b><input readonly value="'+esc(link)+'"><button class="secondary" onclick="copyInviteValue(this)">Bağlantıyı Kopyala</button>';
+ box.innerHTML='<b>'+label+' daveti hazır · 7 gün geçerli · tek kullanımlık</b><input readonly value="'+esc(link)+'"><a class="button secondary" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(message)+'">WhatsApp ile Gönder</a> <button class="secondary" onclick="copyInviteValue(this)">Bağlantıyı Kopyala</button>';
  btn.closest('.tile').appendChild(box);
 }
 async function copyInviteValue(btn){const input=btn.parentElement.querySelector('input');try{await navigator.clipboard.writeText(input.value);toast('Davet bağlantısı kopyalandı.')}catch(e){input.select();document.execCommand('copy');toast('Davet bağlantısı kopyalandı.')}}
