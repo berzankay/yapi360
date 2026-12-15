@@ -34,19 +34,13 @@ main{max-width:1180px;margin:25px auto;padding:0 16px}.hidden{display:none!impor
 <body>
 <header><div><div class="brand">YAPI<span>360</span></div><div class="tag">İNŞAAT VE ŞANTİYE YÖNETİMİ</div></div><div id="userBar" class="small"></div></header>
 <main>
-<section id="setup" class="auth">
-<h1>YAPI360'a Hoş Geldin</h1><p class="muted">Önce Supabase bağlantısını kur. Bu bilgiler yalnızca tarayıcında saklanır.</p>
-<label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxx.supabase.co">
-<label>Publishable / anon key</label><input id="sbKey" placeholder="sb_publishable_...">
-<div class="actions"><button class="primary" onclick="connect()">Bağlan</button></div>
-<p class="small muted">YAPI360 Supabase proje bilgileri bu pakete gömülmedi. Proje URL ve publishable key alanlarını girmen gerekir. Secret / service_role key kullanma.</p>
-</section>
+<section id="setup" class="auth hidden"><h1>YAPI360 bağlantısı hazırlanıyor…</h1></section>
 <section id="auth" class="auth hidden">
 <h1>YAPI360</h1><p class="muted">Şantiye yönetimine giriş yap</p>
 <div id="authError" class="small" style="color:#b42318"></div>
 <label>E-posta</label><input id="email" type="email" placeholder="ornek@mail.com">
 <label>Şifre</label><input id="password" type="password" placeholder="En az 6 karakter">
-<div class="actions"><button class="primary" onclick="signIn()">Giriş Yap</button><button class="secondary" onclick="signUp()">Hesap Oluştur</button></div><p class="small"><a href="#" onclick="resetPassword();return false">Şifremi unuttum</a></p>
+<div class="actions"><button class="primary" onclick="signIn()">Giriş Yap</button><button class="secondary" onclick="signUp()">Hesap Oluştur</button></div><p class="small"><a href="#" onclick="resendConfirmation();return false">Onay e-postasını yeniden gönder</a> · <a href="#" onclick="resetPassword();return false">Şifremi unuttum</a></p>
 </section>
 <section id="app" class="hidden">
 <div class="layout">
@@ -66,14 +60,16 @@ main{max-width:1180px;margin:25px auto;padding:0 16px}.hidden{display:none!impor
 </section>
 </main><div id="toast"></div>
 <script>
+const SUPABASE_URL='https://vhfnjjrcgopaujcjrynn.supabase.co';
+const SUPABASE_KEY='sb_publishable_tivvlzcF_kN8DmGxzeya-w__gcm-JE6';
 let sb=null,user=null,orgs=[],projects=[],currentProject=null,buildings=[],floors=[],spaces=[],firms=[],categories=[],works=[];
 const $=id=>document.getElementById(id);
 function toast(s){$('toast').textContent=s;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',3000)}
 function show(id){['setup','auth','app'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
-function connect(){const url=$('sbUrl').value.trim(),key=$('sbKey').value.trim();if(!url||!key)return toast('URL ve anahtar gerekli.');try{sb=supabase.createClient(url,key);localStorage.setItem('yapi360_url',url);localStorage.setItem('yapi360_key',key);show('auth')}catch(e){toast(e.message)}}
-async function init(){const u=localStorage.getItem('yapi360_url'),k=localStorage.getItem('yapi360_key');if(!u||!k){show('setup');return}sb=supabase.createClient(u,k);const {data}=await sb.auth.getSession();if(data.session){user=data.session.user;await enter()}else show('auth')}
-async function signUp(){const {data,error}=await sb.auth.signUp({email:$('email').value,password:$('password').value});if(error)return $('authError').textContent=error.message;toast('Kayıt isteği gönderildi. E-posta onayı gerekiyorsa gelen kutunu kontrol et.');}
-async function signIn(){const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)return $('authError').textContent='Giriş başarısız. E-posta veya şifre hatalı. Şifreni yenilemek için “Şifremi unuttum” bağlantısını kullan.';user=data.user;await enter()}
+async function init(){try{sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);const {data,error}=await sb.auth.getSession();if(error)throw error;if(data.session){user=data.session.user;await enter()}else show('auth')}catch(e){show('auth');$('authError').textContent='Bağlantı kurulamadı: '+(e.message||'Bilinmeyen hata')}}
+async function signUp(){const email=$('email').value.trim(),password=$('password').value;if(!email||!password)return $('authError').textContent='E-posta ve şifre gir.';if(password.length<6)return $('authError').textContent='Şifre en az 6 karakter olmalı.';const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+window.location.pathname}});if(error)return $('authError').textContent='Kayıt yapılamadı: '+error.message;if(data.session){user=data.user;await enter();return}if(data.user){$('authError').textContent='Hesap kaydı alındı. E-posta doğrulaması açık olduğu için giriş henüz yapılamaz. Gelen kutusu ve spam klasörünü kontrol et; e-posta gelmezse aşağıdaki “Onay e-postasını yeniden gönder” düğmesine bas.';return}$('authError').textContent='Kayıt isteği alındı. E-posta kutunu kontrol et.'}
+async function resendConfirmation(){const email=$('email').value.trim();if(!email)return $('authError').textContent='Önce e-posta adresini yaz.';const {error}=await sb.auth.resend({type:'signup',email,options:{emailRedirectTo:window.location.origin+window.location.pathname}});$('authError').textContent=error?'E-posta yeniden gönderilemedi: '+error.message:'Onay e-postası yeniden gönderildi. Gelen kutusu ve spam klasörünü kontrol et.'}
+async function signIn(){const email=$('email').value.trim(),password=$('password').value;if(!email||!password)return $('authError').textContent='E-posta ve şifre gir.';const {data,error}=await sb.auth.signInWithPassword({email,password});if(error){const m=error.message||'';$('authError').textContent=/confirm|verified/i.test(m)?'E-posta adresin henüz doğrulanmamış. Onay e-postasını yeniden gönder.': 'Giriş yapılamadı: e-posta veya şifre hatalı.';return}user=data.user;await enter()}
 async function resetPassword(){const email=$('email').value.trim();if(!email){$('authError').textContent='Önce e-posta adresini yaz.';return}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});if(error){$('authError').textContent='Şifre yenileme isteği gönderilemedi: '+error.message;return}$('authError').textContent='Şifre yenileme bağlantısı gönderildi. Gelen kutusu ve spam klasörünü kontrol et.';}
 async function signOut(){await sb.auth.signOut();user=null;show('auth')}
 async function enter(){ $('userBar').textContent=user.email||'';show('app');await loadBase();page('overview')}
@@ -84,15 +80,16 @@ async function loadBase(){
  if(currentProject) await loadProject();
 }
 async function loadProject(){const id=currentProject.id;
- let [b,f,s,fi,c,w]=await Promise.all([
+ let [b,fi,c,w,n]=await Promise.all([
  sb.from('buildings').select('*').eq('project_id',id).order('name'),
  sb.from('contractor_firms').select('*').eq('project_id',id).order('name'),
  sb.from('trade_categories').select('*').eq('project_id',id).order('sort_order'),
  sb.from('work_items').select('*').eq('project_id',id).order('created_at',{ascending:false}),
- sb.from('project_notifications').select('*').eq('project_id',id).order('created_at',{ascending:false}).limit(30),
- sb.from('building_floors').select('*, buildings(name)').order('floor_number')
+ sb.from('project_notifications').select('*').eq('project_id',id).order('created_at',{ascending:false}).limit(30)
  ]);
- buildings=b.data||[];firms=f.data||[];categories=s.data||[];works=fi.data||[];window.notifications=c.data||[];floors=w.data||[];
+ buildings=b.data||[];firms=fi.data||[];categories=c.data||[];works=w.data||[];window.notifications=n.data||[];
+ let floorResult=await sb.from('building_floors').select('*, buildings(name)').in('building_id',buildings.map(x=>x.id)).order('floor_number');
+ floors=floorResult.data||[];
  let sp=await sb.from('spaces').select('*, building_floors!inner(building_id)').order('name');spaces=sp.data||[];
 }
 function page(name){document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===name));const v=$('view');if(name==='overview')overview(v);if(name==='projects')projectsPage(v);if(name==='structure')structurePage(v);if(name==='firms')firmsPage(v);if(name==='works')worksPage(v);if(name==='updates')updatesPage(v);if(name==='notifications')notificationsPage(v)}
@@ -109,7 +106,7 @@ async function selectProject(id){currentProject=projects.find(p=>p.id===id);awai
 function structurePage(v){v.innerHTML=head('Blok / Kat / Daire','Şantiye fiziksel yapısını tanımla')+(!currentProject?'<div class="notice">Önce bir proje oluştur.</div>':`
 <div class="panel"><h2>Blok Ekle</h2><div class="grid2"><div><label>Blok adı / kodu</label><input id="blockName" placeholder="A Blok"></div><div><label>Blok açıklaması</label><input id="blockDesc" placeholder="İsteğe bağlı"></div></div><div class="actions"><button class="primary" onclick="addBlock()">Blok Kaydet</button></div></div>
 <div class="panel"><h2>Kat Ekle</h2><div class="grid2"><div><label>Blok</label><select id="floorBlock">${buildings.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div><div><label>Kat numarası</label><input id="floorNo" type="number" value="1"></div></div><label>Kat adı (isteğe bağlı)</label><input id="floorName" placeholder="Zemin Kat / 1. Kat"><div class="actions"><button class="primary" onclick="addFloor()">Kat Kaydet</button></div></div>
-<div class="panel"><h2>Daire / Alan Ekle</h2><div class="grid2"><div><label>Kat</label><select id="spaceFloor">${floors.map(f=>`<option value="${f.id}">${esc(f.buildings?.name||'Blok')} · ${f.floor_name||f.floor_number+'. Kat'}</option>`).join('')}</select></div><div><label>Alan türü</label><select id="spaceType"><option value="apartment">Daire</option><option value="common_area">Ortak Alan</option><option value="shop">Dükkan</option><option value="other">Diğer</option></select></div></div><label>Daire / alan adı</label><input id="spaceName" placeholder="Daire 1"><div class="actions"><button class="primary" onclick="addSpace()">Alan Kaydet</button></div></div>
+<div class="panel"><h2>Daire / Alan Ekle</h2><div class="grid2"><div><label>Kat</label><select id="spaceFloor">${floors.map(f=>`<option value="${f.id}">${esc(f.buildings?.name||'Blok')} · ${f.floor_name||f.floor_number+'. Kat'}</option>`).join('')}</select></div><div><label>Alan türü</label><select id="spaceType"><option value="apartment">Daire</option><option value="common_area">Ortak Alan</option><option value="technical_room">Teknik Oda</option><option value="other">Diğer</option></select></div></div><label>Daire / alan adı</label><input id="spaceName" placeholder="Daire 1"><div class="actions"><button class="primary" onclick="addSpace()">Alan Kaydet</button></div></div>
 <div class="panel"><h2>Mevcut Bloklar</h2>${buildings.map(b=>`<div class="row"><b>${esc(b.name)}</b><span class="pill">${floors.filter(f=>f.building_id===b.id).length} kat</span></div>`).join('')||'<div class="empty">Henüz blok yok.</div>'}</div>`)}
 async function addBlock(){let name=$('blockName').value.trim();if(!name)return toast('Blok adı gerekli.');let {error}=await sb.from('buildings').insert({project_id:currentProject.id,name,block_code:name});if(error)return toast(error.message);await loadProject();page('structure');toast('Blok eklendi.')}
 async function addFloor(){let {error}=await sb.from('building_floors').insert({building_id:$('floorBlock').value,floor_number:+$('floorNo').value,floor_name:$('floorName').value||null});if(error)return toast(error.message);await loadProject();page('structure');toast('Kat eklendi.')}
