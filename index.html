@@ -53,6 +53,17 @@ main{max-width:1180px;margin:25px auto;padding:0 16px}.hidden{display:none!impor
 <button class="nav" data-page="updates" onclick="page('updates')">İş Güncellemeleri</button>
 <button class="nav" data-page="notifications" onclick="page('notifications')">Bildirimler</button>
 <button class="nav" data-page="attendance" onclick="page('attendance')">Puantaj</button>
+<button class="nav" data-page="schedule" onclick="page('schedule')">İş Programı</button>
+<button class="nav" data-page="safety" onclick="page('safety')">İş Güvenliği</button>
+<button class="nav" data-page="quality" onclick="page('quality')">Kalite Kontrol</button>
+<button class="nav" data-page="materials" onclick="page('materials')">Malzeme Talepleri</button>
+<button class="nav" data-page="inventory" onclick="page('inventory')">Depo / Stok</button>
+<button class="nav" data-page="purchasing" onclick="page('purchasing')">Satın Alma</button>
+<button class="nav" data-page="costs" onclick="page('costs')">Metraj / Hakediş</button>
+<button class="nav" data-page="documents" onclick="page('documents')">Evrak Yönetimi</button>
+<button class="nav" data-page="daily" onclick="page('daily')">Günlük Şantiye Raporu</button>
+<button class="nav" data-page="equipment" onclick="page('equipment')">Makine / Ekipman</button>
+<button class="nav" data-page="handover" onclick="page('handover')">Teslimat / Kusur Listesi</button>
 <button class="nav" onclick="signOut()">Çıkış Yap</button>
 </aside>
 <div class="content">
@@ -92,7 +103,7 @@ async function loadProject(){const id=currentProject.id;
  buildings=b.data||[];firms=fi.data||[];categories=c.data||[];works=w.data||[];window.notifications=n.data||[];
  if(buildings.length){let floorResult=await sb.from('building_floors').select('*, buildings(name)').in('building_id',buildings.map(x=>x.id)).order('floor_number');floors=floorResult.data||[];let allSpaces=[];for(let from=0;;from+=1000){let sp=await sb.from('spaces').select('*, building_floors!inner(building_id)').in('building_floors.building_id',buildings.map(x=>x.id)).order('name').range(from,from+999);if(sp.error){toast('Konutlar yüklenemedi: '+sp.error.message);break}allSpaces=allSpaces.concat(sp.data||[]);if(!sp.data||sp.data.length<1000)break}spaces=allSpaces}else{floors=[];spaces=[]}
 }
-function page(name){document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===name));const v=$('view');if(name==='overview')overview(v);if(name==='projects')projectsPage(v);if(name==='structure')structurePage(v);if(name==='firms')firmsPage(v);if(name==='works')worksPage(v);if(name==='updates')updatesPage(v);if(name==='notifications')notificationsPage(v);if(name==='attendance')attendancePage(v)}
+function page(name){document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===name));const v=$('view');if(name==='overview')overview(v);if(name==='projects')projectsPage(v);if(name==='structure')structurePage(v);if(name==='firms')firmsPage(v);if(name==='works')worksPage(v);if(name==='updates')updatesPage(v);if(name==='notifications')notificationsPage(v);if(name==='attendance')attendancePage(v);if(['schedule','safety','quality','materials','inventory','purchasing','costs','documents','daily','equipment','handover'].includes(name))constructionModulePage(v,name)}
 function head(title,sub=''){return `<div class="topline"><div><h1>${title}</h1><div class="muted small">${sub}</div></div>${currentProject?`<span class="pill">${esc(currentProject.name)}</span>`:''}</div>`}
 function overview(v){v.innerHTML=head('Genel Bakış','Şantiyenin genel durumu')+`
 <div class="stats"><div class="stat"><b>${projects.length}</b><span>Proje</span></div><div class="stat"><b>${buildings.length}</b><span>Blok</span></div><div class="stat"><b>${works.filter(x=>x.status==='completed').length}</b><span>Tamamlanan iş</span></div><div class="stat"><b>${works.filter(x=>x.status==='deficient').length}</b><span>Eksik / Arızalı</span></div></div>
@@ -156,6 +167,41 @@ async function addWork(){let title=$('workTitle').value.trim();if(!title)return 
 async function changeStatus(id,status){const {error}=await sb.rpc('set_work_item_status',{p_work_item_id:id,p_status:status,p_note:'Durum güncellendi'});if(error)return toast('Durum güncellenemedi: '+error.message);await loadProject();page('works');toast('Durum, geçmiş ve bildirim kaydedildi.')}
 async function updatesPage(v){v.innerHTML=head('İş Güncellemeleri','Şef ve ekiplerin yaptığı son durum kayıtları')+'<div class="panel">Yükleniyor…</div>';if(!currentProject)return;const {data,error}=await sb.from('work_updates').select('*, work_items(title)').eq('project_id',currentProject.id).order('created_at',{ascending:false}).limit(100);if(error){v.innerHTML=head('İş Güncellemeleri')+`<div class="notice">Kayıtlar alınamadı: ${esc(error.message)}</div>`;return}const labels={not_started:'Başlamadı',in_progress:'Devam ediyor',completed:'Tamamlandı',deficient:'Eksik',on_hold:'Beklemede'};v.innerHTML=head('İş Güncellemeleri','Şef ve ekiplerin yaptığı son durum kayıtları')+`<div class="panel">${(data||[]).map(x=>`<div class="row"><div><b>${esc(x.work_items?.title||'İş kalemi')}</b><div class="small muted">${esc(x.note||'Durum değiştirildi')}</div></div><div class="right"><span class="pill">${labels[x.status]||esc(x.status||'Güncelleme')}</span><div class="small muted">${new Date(x.created_at).toLocaleString('tr-TR')}</div></div></div>`).join('')||'<div class="empty">Henüz güncelleme yok.</div>'}</div>`}
 function notificationsPage(v){v.innerHTML=head('Bildirimler','Proje hareketleri')+`<div class="panel">${(window.notifications||[]).map(n=>`<div class="row"><div><b>${esc(n.title)}</b><div class="small muted">${esc(n.body)}</div></div><span class="small muted">${new Date(n.created_at).toLocaleString('tr-TR')}</span></div>`).join('')||'<div class="empty">Henüz bildirim yok.</div>'}</div>`}
+
+const MODULES={
+schedule:{title:'İş Programı',table:'project_schedules',desc:'İmalat takvimi ve ilerleme',fields:[['title','İş / faaliyet','text'],['description','Açıklama','text'],['start_date','Başlangıç','date'],['end_date','Bitiş','date'],['progress_percent','İlerleme %','number'],['status','Durum','select:planned|in_progress|completed|delayed|on_hold']]},
+safety:{title:'İş Güvenliği',table:'safety_inspections',desc:'Şantiye denetimleri ve düzeltici faaliyetler',fields:[['title','Denetim başlığı','text'],['inspection_date','Denetim tarihi','date'],['area','Alan / konum','text'],['risk_level','Risk seviyesi','select:low|medium|high|critical'],['status','Durum','select:open|action_required|closed'],['findings','Tespitler','textarea'],['corrective_action','Düzeltici faaliyet','textarea'],['due_date','Termin','date']]},
+quality:{title:'Kalite Kontrol',table:'quality_checks',desc:'İmalat kontrolü ve uygunluk',fields:[['title','Kontrol başlığı','text'],['check_date','Kontrol tarihi','date'],['result','Sonuç','select:pending|passed|failed|recheck'],['notes','Açıklama','textarea']]},
+materials:{title:'Malzeme Talepleri',table:'material_requests',desc:'Şantiye malzeme talepleri',fields:[['item_name','Malzeme adı','text'],['quantity','Miktar','number'],['unit','Birim','text'],['needed_by','İhtiyaç tarihi','date'],['status','Durum','select:requested|approved|rejected|ordered|delivered|cancelled'],['notes','Not','textarea']]},
+inventory:{title:'Depo / Stok',table:'inventory_items',desc:'Stok kartları ve miktarlar',fields:[['name','Malzeme adı','text'],['sku','Stok kodu','text'],['category','Kategori','text'],['unit','Birim','text'],['quantity','Mevcut miktar','number'],['min_quantity','Minimum stok','number'],['warehouse_location','Depo konumu','text']]},
+purchasing:{title:'Satın Alma',table:'purchase_orders',desc:'Tedarikçi siparişleri',fields:[['supplier_name','Tedarikçi','text'],['order_number','Sipariş numarası','text'],['order_date','Sipariş tarihi','date'],['expected_date','Beklenen teslimat','date'],['status','Durum','select:draft|sent|partially_received|received|cancelled'],['total_amount','Toplam tutar (TL)','number'],['notes','Not','textarea']]},
+costs:{title:'Metraj / Hakediş',table:'project_measurements',desc:'İmalat miktarı ve birim fiyatlar',fields:[['title','İmalat / poz adı','text'],['quantity','Miktar','number'],['unit','Birim','text'],['unit_price','Birim fiyat (TL)','number'],['measured_on','Ölçüm tarihi','date'],['notes','Açıklama','textarea']]},
+documents:{title:'Evrak Yönetimi',table:'project_documents',desc:'Ruhsat, proje, sözleşme ve tutanak kayıtları',fields:[['title','Evrak adı','text'],['document_type','Evrak türü','text'],['file_path','Dosya bağlantısı','url'],['version','Revizyon','text'],['status','Durum','text'],['issued_on','Düzenlenme tarihi','date'],['expires_on','Geçerlilik tarihi','date'],['notes','Not','textarea']]},
+daily:{title:'Günlük Şantiye Raporu',table:'site_daily_reports',desc:'Hava, personel, imalat ve gecikmeler',fields:[['report_date','Rapor tarihi','date'],['weather','Hava durumu','text'],['workforce_count','Çalışan sayısı','number'],['summary','Günlük yapılan işler','textarea'],['delays','Gecikmeler / engeller','textarea'],['visitors','Ziyaretçiler','textarea']]},
+equipment:{title:'Makine / Ekipman',table:'equipment_assets',desc:'Ekipman ve bakım takibi',fields:[['name','Ekipman adı','text'],['asset_code','Demirbaş kodu','text'],['equipment_type','Tür','text'],['serial_number','Seri numarası','text'],['inspection_due','Kontrol / bakım tarihi','date'],['status','Durum','select:active|maintenance|out_of_service|retired'],['notes','Not','textarea']]},
+handover:{title:'Teslimat / Kusur Listesi',table:'handover_items',desc:'Blok, daire ve ortak alan teslim kusurları',fields:[['title','Eksik / kusur başlığı','text'],['category','Kategori','text'],['status','Durum','select:open|in_progress|resolved|accepted'],['description','Açıklama','textarea']]}
+};
+async function constructionModulePage(v,key){
+ const m=MODULES[key];if(!m)return;v.innerHTML=head(m.title,m.desc)+'<div class="panel">Yükleniyor…</div>';
+ if(!currentProject){v.innerHTML=head(m.title)+'<div class="notice">Önce proje oluştur.</div>';return}
+ const fields=m.fields.map(f=>{const id='mod_'+f[0],type=f[2];let el='';
+ if(type.startsWith('select:'))el='<select id="'+id+'">'+type.slice(7).split('|').map(x=>'<option value="'+x+'">'+x.replaceAll('_',' ')+'</option>').join('')+'</select>';
+ else if(type==='textarea')el='<textarea id="'+id+'" rows="2"></textarea>';
+ else el='<input id="'+id+'" type="'+type+'" '+(type==='number'?'step="0.01"':'')+'>';
+ return '<div><label>'+f[1]+'</label>'+el+'</div>'}).join('');
+ const {data,error}=await sb.from(m.table).select('*').eq('project_id',currentProject.id).order('created_at',{ascending:false}).limit(50);
+ const rows=data||[];
+ const summary=rows.map(x=>'<div class="row"><div><b>'+esc(x.title||x.item_name||x.name||x.supplier_name||x.asset_code||'Kayıt')+'</b><div class="small muted">'+esc(x.description||x.notes||x.summary||x.status||'')+'</div></div><span class="pill">'+esc(x.status||x.result||x.quantity||'Kayıt')+'</span></div>').join('');
+ v.innerHTML=head(m.title,m.desc)+(error?'<div class="notice">Kayıtlar alınamadı: '+esc(error.message)+'</div>':'')+'<div class="panel"><h2>Yeni kayıt</h2><div class="grid2">'+fields+'</div><div class="actions"><button class="primary" onclick="saveConstructionModule(\''+key+'\')">Kaydet</button></div></div><div class="panel"><div class="row"><h2>'+m.title+' kayıtları</h2><span class="pill">'+rows.length+' kayıt</span></div>'+(summary||'<div class="empty">Henüz kayıt yok.</div>')+'</div>';
+}
+async function saveConstructionModule(key){
+ const m=MODULES[key];if(!m||!currentProject)return;const row={project_id:currentProject.id};
+ for(const f of m.fields){const el=$('mod_'+f[0]);let val=el.value;if(val==='')val=null;if(val!==null&&f[2]==='number')val=Number(val);row[f[0]]=val;}
+ if(!row.title&&!row.item_name&&!row.name&&!row.supplier_name)return toast('Başlık / malzeme / isim alanını doldur.');
+ const {error}=await sb.from(m.table).insert(row);if(error)return toast('Kayıt eklenemedi: '+error.message);
+ toast('Kayıt eklendi.');constructionModulePage($('view'),key);
+}
+
 async function attendancePage(v){
  v.innerHTML=head('Puantaj','Yükleniyor…');
  try{
