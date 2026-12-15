@@ -195,7 +195,7 @@ async function constructionModulePage(v,key){
  v.innerHTML=head(m.title,m.desc)+(error?'<div class="notice">Kayıtlar alınamadı: '+esc(error.message)+'</div>':'')+'<div class="panel"><h2>Yeni kayıt</h2><div class="grid2">'+fields+'</div><div class="actions"><button class="primary" onclick="saveConstructionModule(\''+key+'\')">Kaydet</button></div></div><div class="panel"><div class="row"><h2>'+m.title+' kayıtları</h2><span class="pill">'+rows.length+' kayıt</span></div>'+(summary||'<div class="empty">Henüz kayıt yok.</div>')+'</div>';
 }
 async function saveConstructionModule(key){
- const m=MODULES[key];if(!m||!currentProject)return;const row={project_id:currentProject.id};
+ const m=MODULES[key];if(!m||!currentProject)return;const row={project_id:currentProject.id};if(['project_schedules','material_requests','purchase_orders','project_measurements','progress_claims','project_documents','site_daily_reports','handover_items'].includes(m.table))row.created_by=user.id;if(m.table==='material_requests')row.requested_by=user.id;if(m.table==='quality_checks')row.checked_by=user.id;
  for(const f of m.fields){const el=$('mod_'+f[0]);let val=el.value;if(val==='')val=null;if(val!==null&&f[2]==='number')val=Number(val);row[f[0]]=val;}
  if(!row.title&&!row.item_name&&!row.name&&!row.supplier_name)return toast('Başlık / malzeme / isim alanını doldur.');
  const {error}=await sb.from(m.table).insert(row);if(error)return toast('Kayıt eklenemedi: '+error.message);
