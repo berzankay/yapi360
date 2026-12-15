@@ -46,7 +46,7 @@ main{max-width:1180px;margin:25px auto;padding:0 16px}.hidden{display:none!impor
 <div id="authError" class="small" style="color:#b42318"></div>
 <label>E-posta</label><input id="email" type="email" placeholder="ornek@mail.com">
 <label>Şifre</label><input id="password" type="password" placeholder="En az 6 karakter">
-<div class="actions"><button class="primary" onclick="signIn()">Giriş Yap</button><button class="secondary" onclick="signUp()">Hesap Oluştur</button></div>
+<div class="actions"><button class="primary" onclick="signIn()">Giriş Yap</button><button class="secondary" onclick="signUp()">Hesap Oluştur</button></div><p class="small"><a href="#" onclick="resetPassword();return false">Şifremi unuttum</a></p>
 </section>
 <section id="app" class="hidden">
 <div class="layout">
@@ -73,7 +73,8 @@ function show(id){['setup','auth','app'].forEach(x=>$(x).classList.toggle('hidde
 function connect(){const url=$('sbUrl').value.trim(),key=$('sbKey').value.trim();if(!url||!key)return toast('URL ve anahtar gerekli.');try{sb=supabase.createClient(url,key);localStorage.setItem('yapi360_url',url);localStorage.setItem('yapi360_key',key);show('auth')}catch(e){toast(e.message)}}
 async function init(){const u=localStorage.getItem('yapi360_url'),k=localStorage.getItem('yapi360_key');if(!u||!k){show('setup');return}sb=supabase.createClient(u,k);const {data}=await sb.auth.getSession();if(data.session){user=data.session.user;await enter()}else show('auth')}
 async function signUp(){const {data,error}=await sb.auth.signUp({email:$('email').value,password:$('password').value});if(error)return $('authError').textContent=error.message;toast('Kayıt isteği gönderildi. E-posta onayı gerekiyorsa gelen kutunu kontrol et.');}
-async function signIn(){const {data,error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)return $('authError').textContent=error.message;user=data.user;await enter()}
+async function signIn(){const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)return $('authError').textContent='Giriş başarısız. E-posta veya şifre hatalı. Şifreni yenilemek için “Şifremi unuttum” bağlantısını kullan.';user=data.user;await enter()}
+async function resetPassword(){const email=$('email').value.trim();if(!email){$('authError').textContent='Önce e-posta adresini yaz.';return}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});if(error){$('authError').textContent='Şifre yenileme isteği gönderilemedi: '+error.message;return}$('authError').textContent='Şifre yenileme bağlantısı gönderildi. Gelen kutusu ve spam klasörünü kontrol et.';}
 async function signOut(){await sb.auth.signOut();user=null;show('auth')}
 async function enter(){ $('userBar').textContent=user.email||'';show('app');await loadBase();page('overview')}
 async function loadBase(){
