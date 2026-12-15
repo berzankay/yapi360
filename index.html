@@ -89,6 +89,7 @@ async function signOut(){await sb.auth.signOut();user=null;show('auth')}
 async function enter(){
  $('userBar').textContent=user.email||'';show('app');$('view').innerHTML='<div class="panel">YAPI360 yükleniyor…</div>';
  try{
+  const firmToken=new URLSearchParams(location.search).get('firm_invite');if(firmToken){const full=prompt('Ad soyadını yaz:')||'';const phone=prompt('Telefon numaranı yaz:')||'';const {data:firmId,error:fe}=await sb.rpc('accept_firm_invite',{p_token:firmToken,p_full_name:full,p_phone:phone});if(fe)throw fe;history.replaceState({},'',location.pathname);toast('Firma davetin kabul edildi.');await loadBase();page('overview');return}
   const inviteToken=new URLSearchParams(location.search).get('puantaj_invite');
   if(inviteToken){const {data:pid,error}=await sb.rpc('claim_puantaj_invite',{p_token:inviteToken});if(error)throw error;history.replaceState({},'',location.pathname);const {data:project,error:pe}=await sb.from('projects').select('*').eq('id',pid).single();if(pe)throw pe;currentProject=project;await showPuantajOnly();return}
   const {data:assigned,error:ae}=await sb.from('project_puantaj_managers').select('project_id').eq('user_id',user.id);if(ae)throw ae;
@@ -156,14 +157,25 @@ async function addSpace(){let {error}=await sb.from('spaces').insert({floor_id:$
 function firmsPage(v){
  const firmCards=firms.map(function(f){
   const category=categories.find(function(x){return x.id===f.trade_category_id});
-  return '<div class="tile"><div class="row"><div><b>'+esc(f.name)+'</b><div class="small muted">'+esc(category?category.name:'İş kolu daha sonra belirlenecek')+'</div></div><span class="pill green">Katalogda</span></div><div class="small" style="margin-top:8px"><b>Yetkili:</b> '+esc(f.contact_name||'Henüz atanmadı')+'</div><div class="small"><b>Telefon:</b> '+esc(f.contact_phone||'Henüz girilmedi')+'</div><div class="actions"><button class="secondary" disabled title="Davet bağlantısı bir sonraki aşamada etkinleştirilecek">Yetkiliyi linkle davet et · yakında</button></div></div>';
+  return '<div class="tile" data-firm-id="'+f.id+'"><div class="row"><div><b>'+esc(f.name)+'</b><div class="small muted">'+esc(category?category.name:'İş kolu daha sonra belirlenecek')+'</div></div><span class="pill green">Katalogda</span></div><div class="small" style="margin-top:8px"><b>Yetkili:</b> '+esc(f.contact_name||'Henüz atanmadı')+'</div><div class="small"><b>Telefon:</b> '+esc(f.contact_phone||'Henüz girilmedi')+'</div><div class="actions"><button class="primary" onclick="inviteFirmMember(this,1)">Yetkiliyi davet et</button><button class="secondary" onclick="inviteFirmMember(this,0)">Çalışan davet et</button></div></div>';
  }).join('');
  v.innerHTML=head('Firma Kataloğu','Yönetici istediği kadar firma ekleyebilir. Her firma ayrı kartta ve kendi yetkilisiyle tutulur.')+`
  <div class="panel"><h2>Yeni Firma Ekle</h2><div class="grid2"><div><label>Firma adı</label><input id="firmName" placeholder="Örn. Yeni taşeron firma"></div><div><label>İş kolu</label><select id="firmTrade"><option value="">Şimdilik belirtilmedi</option>${categories.map(function(x){return '<option value="'+x.id+'">'+esc(x.name)+'</option>'}).join('')}</select></div></div><div class="grid2"><div><label>Firma yetkilisi</label><input id="firmContact" placeholder="Ad soyad"></div><div><label>Telefon</label><input id="firmPhone" type="tel" placeholder="05xx xxx xx xx"></div></div><div class="actions"><button class="primary" onclick="addFirm()">Firmayı Kataloğa Ekle</button></div><p class="small muted">Firma sayısı sınırsızdır. İhtiyaç oldukça yeni firma ekleyebilirsin.</p></div>
  <div class="panel"><h2>İş Kolu Kataloğu</h2><div class="grid2"><div><label>Yeni iş kolu</label><input id="tradeName" placeholder="Örn. Cephe, doğrama, mekanik"></div><div class="actions" style="align-items:end"><button class="secondary" onclick="addTrade()">İş Kolu Ekle</button></div></div><div class="small muted">${categories.length} iş kolu kayıtlı.</div></div>
  <div class="panel"><div class="row"><h2 style="margin:0">Kayıtlı Firmalar</h2><span class="pill green">${firms.length} firma</span></div><div class="cards">${firmCards||'<div class="empty">Henüz firma eklenmedi.</div>'}</div></div>
- <div class="notice">Davet bağlantısıyla yetkili ve çalışan ekleme, davet kabul ekranı ve rol bazlı erişim bir sonraki geliştirme aşamasında etkinleştirilecek. Şimdilik firma ve yetkili adları test kaydıdır.</div>`;
+ `;
 }
+async function inviteFirmMember(btn,manager){
+ const firmId=btn.closest('.tile').dataset.firmId, role=manager?'firm_manager':'worker';
+ const email=prompt('Davet edilecek kişinin e-posta adresi (isteğe bağlı):')||null;
+ const {data:token,error}=await sb.rpc('create_firm_invite',{p_firm_id:firmId,p_role:role,p_email:email});
+ if(error)return toast('Davet oluşturulamadı: '+error.message);
+ const link=location.origin+location.pathname+'?firm_invite='+token;
+ const box=document.createElement('div');box.className='notice';box.style.marginTop='10px';
+ box.innerHTML='<b>'+(manager?'Firma yetkilisi':'Çalışan')+' daveti hazır · 7 gün geçerli · tek kullanımlık</b><input readonly value="'+esc(link)+'"><button class="secondary" onclick="copyInviteValue(this)">Bağlantıyı Kopyala</button>';
+ btn.closest('.tile').appendChild(box);
+}
+async function copyInviteValue(btn){const input=btn.parentElement.querySelector('input');try{await navigator.clipboard.writeText(input.value);toast('Davet bağlantısı kopyalandı.')}catch(e){input.select();document.execCommand('copy');toast('Davet bağlantısı kopyalandı.')}}
 async function addTrade(){let name=$('tradeName').value.trim();if(!name)return toast('İş kolu adı gerekli.');let {error}=await sb.from('trade_categories').insert({project_id:currentProject.id,name});if(error)return toast(error.message);await loadProject();page('firms')}
 async function addFirm(){let name=$('firmName').value.trim();if(!name)return toast('Firma adı gerekli.');let {error}=await sb.from('contractor_firms').insert({project_id:currentProject.id,name,trade_category_id:$('firmTrade').value||null,contact_name:$('firmContact').value,contact_phone:$('firmPhone').value});if(error)return toast(error.message);await loadProject();page('firms');toast('Firma kaydedildi.')}
 function worksPage(v){v.innerHTML=head('İş Takibi','İşleri konum, iş kolu ve sorumlu firmaya bağla')+`
