@@ -161,7 +161,7 @@
         if(h&&['Yeni Firma Ekle','İş Kolu Kataloğu'].includes(h.textContent.trim()))panel.remove();
       });
     }
-    const visibleFirms=firms.filter(f=>(firmMemberships.data||[]).some(m=>m.firm_id===f.id));
+    const visibleFirms=firms.filter(f=>(firmMemberships.data||[]).some(m=>m.firm_id===f.id&&m.role==='worker'));
     const reports=isProjectManager?{data:[]} : await sb.from('work_reports').select('firm_id').eq('project_id',currentProject.id);
     const counts={};
     (reports.data||[]).forEach(r=>{if(r.firm_id)counts[r.firm_id]=(counts[r.firm_id]||0)+1});
