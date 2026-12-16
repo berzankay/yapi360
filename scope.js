@@ -2,10 +2,6 @@
   let reportCanManage=false;
   const oldPage=window.page;
   window.page=function(name){
-    if(name==='notifications'){
-      const member=await sb.from('project_members').select('role').eq('project_id',currentProject.id).eq('user_id',user.id).maybeSingle();
-      if(!['admin','manager','chief'].includes(member.data?.role)){toast('Bildirimler yalnızca yönetici ve şefler içindir.');return oldPage('works');}
-    }
     if(name==='chiefs'){
       const side=document.querySelector('.side');
       if(side&&window.innerWidth<=760)side.classList.remove('open');
