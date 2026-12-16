@@ -45,25 +45,11 @@ main{max-width:1180px;margin:25px auto;padding:0 16px}.hidden{display:none!impor
 <section id="app" class="hidden">
 <div class="layout">
 <aside class="side">
-<button class="nav active" data-page="overview" onclick="page('overview')">Genel Bakış</button>
-<button class="nav" data-page="projects" onclick="page('projects')">Projeler</button>
-<button class="nav" data-page="structure" onclick="page('structure')">Blok / Kat / Daire</button>
-<button class="nav" data-page="firms" onclick="page('firms')">Firmalar & Ekipler</button>
-<button class="nav" data-page="works" onclick="page('works')">İş Takibi</button>
-<button class="nav" data-page="updates" onclick="page('updates')">İş Güncellemeleri</button>
-<button class="nav" data-page="notifications" onclick="page('notifications')">Bildirimler</button>
-<button class="nav" data-page="attendance" onclick="page('attendance')">Puantaj</button>
-<button class="nav" data-page="schedule" onclick="page('schedule')">İş Programı</button>
-<button class="nav" data-page="safety" onclick="page('safety')">İş Güvenliği</button>
-<button class="nav" data-page="quality" onclick="page('quality')">Kalite Kontrol</button>
-<button class="nav" data-page="materials" onclick="page('materials')">Malzeme Talepleri</button>
-<button class="nav" data-page="inventory" onclick="page('inventory')">Depo / Stok</button>
-<button class="nav" data-page="purchasing" onclick="page('purchasing')">Satın Alma</button>
-<button class="nav" data-page="costs" onclick="page('costs')">Metraj / Hakediş</button>
-<button class="nav" data-page="documents" onclick="page('documents')">Evrak Yönetimi</button>
-<button class="nav" data-page="daily" onclick="page('daily')">Günlük Şantiye Raporu</button>
-<button class="nav" data-page="equipment" onclick="page('equipment')">Makine / Ekipman</button>
-<button class="nav" data-page="handover" onclick="page('handover')">Teslimat / Kusur Listesi</button>
+<button class="nav active" data-page="works" onclick="page(&quot;works&quot;)">İş Takibi</button>
+<button class="nav" data-page="structure" onclick="page(&quot;structure&quot;)">Bloklar</button>
+<button class="nav" data-page="firms" onclick="page(&quot;firms&quot;)">Firmalar</button>
+<button class="nav" data-page="chiefs" onclick="page(&quot;chiefs&quot;)">Şefler</button>
+<button class="nav" data-page="attendance" onclick="page(&quot;attendance&quot;)">Puantaj Sorumlusu</button>
 <button class="nav" onclick="signOut()">Çıkış Yap</button>
 </aside>
 <div class="content">
@@ -94,7 +80,7 @@ async function enter(){
   if(inviteToken){const {data:pid,error}=await sb.rpc('claim_puantaj_invite',{p_token:inviteToken});if(error)throw error;history.replaceState({},'',location.pathname);const {data:project,error:pe}=await sb.from('projects').select('*').eq('id',pid).single();if(pe)throw pe;currentProject=project;await showPuantajOnly();return}
   const {data:assigned,error:ae}=await sb.from('project_puantaj_managers').select('project_id').eq('user_id',user.id);if(ae)throw ae;
   if(assigned?.length){const {data:members,error:me}=await sb.from('project_members').select('project_id').eq('user_id',user.id);if(me)throw me;const memberIds=new Set((members||[]).map(x=>x.project_id));const only=assigned.find(x=>!memberIds.has(x.project_id));if(only){const {data:project,error:pe}=await sb.from('projects').select('*').eq('id',only.project_id).single();if(pe)throw pe;currentProject=project;await showPuantajOnly();return}}
-  document.querySelectorAll('.side .nav').forEach(n=>n.style.display='');await loadBase();page('overview');
+  document.querySelectorAll('.side .nav').forEach(n=>n.style.display='');await loadBase();page('works');
  }catch(e){$('view').innerHTML='<div class="notice">Ekran yüklenemedi: '+esc(e?.message||String(e))+'</div><button class="secondary" onclick="enter()">Tekrar Dene</button>';console.error(e)}
 }
 async function showPuantajOnly(){document.querySelectorAll('.side .nav').forEach(n=>{n.style.display=(n.dataset.page==='attendance'||!n.dataset.page)?'':'none'});show('app');page('attendance')}
