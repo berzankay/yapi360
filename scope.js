@@ -1,4 +1,5 @@
 (function(){
+  let reportCanManage=false;
   const oldPage=window.page;
   window.page=function(name){
     if(name==='chiefs'){
@@ -25,6 +26,7 @@
     if(rr.error){v.innerHTML=head('İş Takibi')+'<div class="notice">İş kayıtları alınamadı: '+esc(rr.error.message)+'</div>';return}
     const role=(pm.data||[])[0]?.role||'';
     const manager=['admin','manager','chief'].includes(role);
+    reportCanManage=manager;
     const myFirms=fm.data||[];
     const allowedFirms=manager?firms:firms.filter(x=>myFirms.some(m=>m.firm_id===x.id));
     const reports=rr.data||[];
@@ -101,9 +103,7 @@
     toast(failed?'İş bildirildi; '+failed+' fotoğraf eklenemedi.':'İş bildirimi gönderildi.');
     await reportsPage(document.getElementById('view'));
   };
-  function managerCanSubmitFirm(){
-    return !!document.querySelector('.side .nav[data-page="chiefs"]');
-  }
+  function managerCanSubmitFirm(){return reportCanManage;}
   window.setReportStatus=async function(id,status){
     const {error}=await sb.from('work_reports').update({status}).eq('id',id);
     if(error)return toast('Durum değiştirilemedi: '+error.message);
@@ -134,6 +134,15 @@
     box.innerHTML='<div class="notice"><input id="chiefInviteLink" readonly value="'+esc(link)+'"><a target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(message)+'">WhatsApp ile Gönder</a> <button class="secondary" onclick="copyChiefInvite()">Bağlantıyı Kopyala</button></div>';
   };
   window.copyChiefInvite=async function(){const el=document.getElementById('chiefInviteLink');try{await navigator.clipboard.writeText(el.value);toast('Bağlantı kopyalandı.')}catch(e){el.select();document.execCommand('copy');toast('Bağlantı kopyalandı.')}};
+
+  const oldStructurePage=window.structurePage;
+  window.structurePage=async function(v){
+    await oldStructurePage(v);
+    const {data:member}=await sb.from('project_members').select('role').eq('project_id',currentProject.id).eq('user_id',user.id).maybeSingle();
+    if(!['admin','manager','chief'].includes(member?.role)){
+      Array.from(v.querySelectorAll('.panel')).forEach(panel=>{const h=panel.querySelector('h2');if(h&&h.textContent.trim()==='Blok Oluştur')panel.remove()});
+    }
+  };
 
   const oldFirmsPage=window.firmsPage;
   window.firmsPage=async function(v){
