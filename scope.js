@@ -2,6 +2,10 @@
   let reportCanManage=false;
   const oldPage=window.page;
   window.page=function(name){
+    if(name==='notifications'){
+      const member=await sb.from('project_members').select('role').eq('project_id',currentProject.id).eq('user_id',user.id).maybeSingle();
+      if(!['admin','manager','chief'].includes(member.data?.role)){toast('Bildirimler yalnızca yönetici ve şefler içindir.');return oldPage('works');}
+    }
     if(name==='chiefs'){
       const side=document.querySelector('.side');
       if(side&&window.innerWidth<=760)side.classList.remove('open');
@@ -27,9 +31,11 @@
     const role=(pm.data||[])[0]?.role||'';
     const manager=['admin','manager','chief'].includes(role);
     reportCanManage=manager;
+    const notificationNav=document.querySelector('.side .nav[data-page="notifications"]');
+    if(notificationNav)notificationNav.style.display=manager?'':'none';
     const myFirms=fm.data||[];
     const allowedFirms=manager?firms:firms.filter(x=>myFirms.some(m=>m.firm_id===x.id));
-    const reports=rr.data||[];
+    const reports=manager?[]:(rr.data||[]);
     const ids=[...new Set(reports.map(x=>x.submitted_by))];
     const [pr,ar]=await Promise.all([
       ids.length?sb.from('profiles').select('id,full_name').in('id',ids):Promise.resolve({data:[]}),
@@ -53,6 +59,7 @@
       if(manager)actions='<div class="actions"><button class="secondary" onclick="setReportStatus(\''+r.id+'\',\'reviewed\')">İncelendi</button><button class="primary" onclick="setReportStatus(\''+r.id+'\',\'completed\')">Tamamlandı</button><button class="danger" onclick="setReportStatus(\''+r.id+'\',\'needs_revision\')">Düzeltme iste</button></div>';
       cards+='<div class="tile"><div class="row"><b>'+esc(b?.block_code||b?.name||'Blok')+' · '+esc(sp?.apartment_number||sp?.name||'Alan')+'</b><span class="pill">'+(labels[r.status]||esc(r.status))+'</span></div><div class="small muted">'+esc(fl?.floor_name||'')+' · '+esc(firm?.name||'Firma belirtilmedi')+' · '+esc(person?.full_name||'Çalışan')+' · '+new Date(r.created_at).toLocaleString('tr-TR')+'</div><p>'+esc(r.description)+'</p>'+pics+actions+'</div>';
     }
+    if(manager){v.innerHTML=head('İş Takibi','Çalışanların iş bildirimleri bildirimler bölümüne iletilir.')+'<div class="panel"><div class="notice">Yeni iş bildirimleri ve açıklamaları Bildirimler sekmesine gelir. Firma çalışanlarının iş bildirimi alanı bu ekranda gösterilmez.</div></div>';return;}
     const firmOptions=allowedFirms.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');
     v.innerHTML=head('İş Takibi','Çalışan yaptığı işi konum, açıklama ve fotoğrafla iletir; şef ve yöneticiler kontrol eder.')+
       '<div class="panel"><h2>Yaptığım İşi Bildir</h2><label>Firma</label><select id="reportFirm"><option value="">Firma seç</option>'+firmOptions+'</select>'+
@@ -158,13 +165,14 @@
         if(h&&['Yeni Firma Ekle','İş Kolu Kataloğu'].includes(h.textContent.trim()))panel.remove();
       });
     }
-    const visibleFirms=isProjectManager?firms:firms.filter(f=>(firmMemberships.data||[]).some(m=>m.firm_id===f.id));
-    const reports=await sb.from('work_reports').select('firm_id').eq('project_id',currentProject.id);
+    const visibleFirms=firms.filter(f=>(firmMemberships.data||[]).some(m=>m.firm_id===f.id));
+    const reports=isProjectManager?{data:[]} : await sb.from('work_reports').select('firm_id').eq('project_id',currentProject.id);
     const counts={};
     (reports.data||[]).forEach(r=>{if(r.firm_id)counts[r.firm_id]=(counts[r.firm_id]||0)+1});
     visibleFirms.forEach(f=>{
       const card=v.querySelector('.tile[data-firm-id="'+f.id+'"]');
       if(!card)return;
+      if(isProjectManager)return;
       const button=document.createElement('button');
       button.className='secondary';
       button.textContent='Yapılan İşler ('+(counts[f.id]||0)+')';
