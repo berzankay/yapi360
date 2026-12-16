@@ -75,6 +75,7 @@ async function signOut(){await sb.auth.signOut();user=null;show('auth')}
 async function enter(){
  $('userBar').textContent=user.email||'';show('app');$('view').innerHTML='<div class="panel">YAPI360 yükleniyor…</div>';
  try{
+  const chiefToken=new URLSearchParams(location.search).get('chief_invite');if(chiefToken){const full=prompt('Ad soyadını yaz:')||'';const phone=prompt('Telefon numaranı yaz:')||'';const {data:pid,error:ce}=await sb.rpc('accept_project_role_invite',{p_token:chiefToken,p_full_name:full,p_phone:phone});if(ce)throw ce;history.replaceState({},'',location.pathname);toast('Şef davetin kabul edildi.');await loadBase();page('works');return}
   const firmToken=new URLSearchParams(location.search).get('firm_invite');if(firmToken){const full=prompt('Ad soyadını yaz:')||'';const phone=prompt('Telefon numaranı yaz:')||'';const {data:firmId,error:fe}=await sb.rpc('accept_firm_invite',{p_token:firmToken,p_full_name:full,p_phone:phone});if(fe)throw fe;history.replaceState({},'',location.pathname);toast('Firma davetin kabul edildi.');await loadBase();page('overview');return}
   const inviteToken=new URLSearchParams(location.search).get('puantaj_invite');
   if(inviteToken){const {data:pid,error}=await sb.rpc('claim_puantaj_invite',{p_token:inviteToken});if(error)throw error;history.replaceState({},'',location.pathname);const {data:project,error:pe}=await sb.from('projects').select('*').eq('id',pid).single();if(pe)throw pe;currentProject=project;await showPuantajOnly();return}
@@ -250,4 +251,4 @@ async function loadAttendanceReport(){const date=document.getElementById('attDat
 function printDailyAttendance(){const d=window.dailyPrint;if(!d)return toast('Rapor henüz yüklenmedi.');const w=window.open('','_blank');if(!w)return toast('Açılır pencereye izin ver.');w.document.write('<html lang="tr"><head><meta charset="utf-8"><title>YAPI360 Puantaj</title><style>body{font:14px Arial;padding:24px}.tile{border:1px solid #bbb;padding:12px;margin:12px 0;break-inside:avoid}.row{display:flex;justify-content:space-between}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}</style></head><body><h1>YAPI360 · Günlük Puantaj</h1><p>Tarih: '+d.date+'</p>'+d.html+'</body></html>');w.document.close();w.focus();w.print()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 init();
-</script></body></html>
+</script><script src="./scope.js"></script></body></html>
