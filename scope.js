@@ -147,12 +147,64 @@
   const oldFirmsPage=window.firmsPage;
   window.firmsPage=async function(v){
     await oldFirmsPage(v);
-    const {data:member}=await sb.from('project_members').select('role').eq('project_id',currentProject.id).eq('user_id',user.id).maybeSingle();
-    if(!['admin','manager','chief'].includes(member?.role)){
+    const [member,firmMemberships]=await Promise.all([
+      sb.from('project_members').select('role').eq('project_id',currentProject.id).eq('user_id',user.id).maybeSingle(),
+      sb.from('firm_members').select('firm_id,role').eq('user_id',user.id)
+    ]);
+    const isProjectManager=['admin','manager','chief'].includes(member.data?.role);
+    if(!isProjectManager){
       Array.from(v.querySelectorAll('.panel')).forEach(panel=>{
         const h=panel.querySelector('h2');
         if(h&&['Yeni Firma Ekle','İş Kolu Kataloğu'].includes(h.textContent.trim()))panel.remove();
       });
     }
+    const visibleFirms=isProjectManager?firms:firms.filter(f=>(firmMemberships.data||[]).some(m=>m.firm_id===f.id));
+    const reports=await sb.from('work_reports').select('firm_id').eq('project_id',currentProject.id);
+    const counts={};
+    (reports.data||[]).forEach(r=>{if(r.firm_id)counts[r.firm_id]=(counts[r.firm_id]||0)+1});
+    visibleFirms.forEach(f=>{
+      const card=v.querySelector('.tile[data-firm-id="'+f.id+'"]');
+      if(!card)return;
+      const button=document.createElement('button');
+      button.className='secondary';
+      button.textContent='Yapılan İşler ('+(counts[f.id]||0)+')';
+      button.style.marginTop='10px';
+      button.onclick=()=>window.toggleFirmReports(f.id);
+      card.appendChild(button);
+      const area=document.createElement('div');
+      area.id='firm-reports-'+f.id;
+      area.style.display='none';
+      card.appendChild(area);
+    });
   };
+
+  window.toggleFirmReports=async function(firmId){
+    const area=document.getElementById('firm-reports-'+firmId);
+    if(!area)return;
+    if(area.style.display==='block'){area.style.display='none';return}
+    area.style.display='block';
+    area.innerHTML='<div class="small muted">Firmanın iş bildirimleri yükleniyor…</div>';
+    const {data:reports,error}=await sb.from('work_reports').select('*').eq('project_id',currentProject.id).eq('firm_id',firmId).order('created_at',{ascending:false});
+    if(error){area.innerHTML='<div class="notice">İşler yüklenemedi: '+esc(error.message)+'</div>';return}
+    if(!reports?.length){area.innerHTML='<div class="empty">Bu firmaya ait henüz iş bildirimi yok.</div>';return}
+    const ids=[...new Set(reports.map(r=>r.submitted_by))];
+    const [people,attachments]=await Promise.all([
+      ids.length?sb.from('profiles').select('id,full_name').in('id',ids):Promise.resolve({data:[]}),
+      sb.from('work_report_attachments').select('*').in('report_id',reports.map(r=>r.id))
+    ]);
+    let html='<div class="panel" style="margin-top:10px"><h3>Yapılan İşler · '+esc(firms.find(x=>x.id===firmId)?.name||'Firma')+'</h3>';
+    for(const r of reports){
+      const b=buildings.find(x=>x.id===r.building_id),fl=floors.find(x=>x.id===r.floor_id),sp=spaces.find(x=>x.id===r.space_id);
+      const person=(people.data||[]).find(x=>x.id===r.submitted_by);
+      const labels={new:'Yeni',reviewed:'İncelendi',needs_revision:'Düzeltme gerekli',completed:'Tamamlandı'};
+      html+='<div class="tile"><div class="row"><b>'+esc(b?.block_code||b?.name||'Blok')+' · '+esc(sp?.apartment_number||sp?.name||'Alan')+'</b><span class="pill">'+(labels[r.status]||esc(r.status))+'</span></div><div class="small muted">'+esc(fl?.floor_name||'')+' · '+esc(person?.full_name||'Çalışan')+' · '+new Date(r.created_at).toLocaleString('tr-TR')+'</div><p>'+esc(r.description)+'</p>';
+      for(const a of (attachments.data||[]).filter(x=>x.report_id===r.id)){
+        const signed=await sb.storage.from('work-photos').createSignedUrl(a.storage_path,3600);
+        if(signed.data?.signedUrl)html+='<a target="_blank" rel="noopener" href="'+esc(signed.data.signedUrl)+'"><img src="'+esc(signed.data.signedUrl)+'" alt="İş fotoğrafı" style="width:82px;height:82px;object-fit:cover;border-radius:8px;margin:4px"></a>';
+      }
+      html+='</div>';
+    }
+    html+='</div>';area.innerHTML=html;
+  };
+
 })();
