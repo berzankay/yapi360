@@ -155,23 +155,23 @@
       sb.from('firm_members').select('firm_id,role').eq('user_id',user.id)
     ]);
     const isProjectManager=['admin','manager','chief'].includes(member.data?.role);
+    const myFirms=(firmMemberships.data||[]).filter(m=>['worker','firm_manager'].includes(m.role)).map(m=>m.firm_id);
+    const visibleFirms=isProjectManager?firms:firms.filter(f=>myFirms.includes(f.id));
     if(!isProjectManager){
       Array.from(v.querySelectorAll('.panel')).forEach(panel=>{
         const h=panel.querySelector('h2');
         if(h&&['Yeni Firma Ekle','İş Kolu Kataloğu'].includes(h.textContent.trim()))panel.remove();
       });
+      Array.from(v.querySelectorAll('.tile[data-firm-id]')).forEach(card=>{
+        if(!visibleFirms.some(f=>f.id===card.dataset.firmId))card.remove();
+      });
     }
-    const visibleFirms=firms.filter(f=>(firmMemberships.data||[]).some(m=>m.firm_id===f.id&&m.role==='worker'));
-    const reports=isProjectManager?{data:[]} : await sb.from('work_reports').select('firm_id').eq('project_id',currentProject.id);
-    const counts={};
-    (reports.data||[]).forEach(r=>{if(r.firm_id)counts[r.firm_id]=(counts[r.firm_id]||0)+1});
-    visibleFirms.forEach(f=>{
+    for(const f of visibleFirms){
       const card=v.querySelector('.tile[data-firm-id="'+f.id+'"]');
-      if(!card)return;
-      if(isProjectManager)return;
+      if(!card)continue;
       const button=document.createElement('button');
       button.className='secondary';
-      button.textContent='Yapılan İşler ('+(counts[f.id]||0)+')';
+      button.textContent=f.name+' · Yapılan İşleri Gör';
       button.style.marginTop='10px';
       button.onclick=()=>window.toggleFirmReports(f.id);
       card.appendChild(button);
@@ -179,7 +179,7 @@
       area.id='firm-reports-'+f.id;
       area.style.display='none';
       card.appendChild(area);
-    });
+    }
   };
 
   window.toggleFirmReports=async function(firmId){
